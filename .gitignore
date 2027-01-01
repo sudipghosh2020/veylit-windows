@@ -1,0 +1,20 @@
+# Build outputs
+bin/
+obj/
+dist/
+dist-*/
+*.user
+
+# Local reference source and tooling (not part of the Windows app)
+tools/
+upstream/
+macref/
+lightcheck/
+distcheck/
+
+# Installers are attached to GitHub Releases, not tracked in git
+docs/downloads/*.exe
+
+# Test/runtime artifacts
+*.log
+smoke-error.txt
