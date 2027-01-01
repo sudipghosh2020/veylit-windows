@@ -231,9 +231,17 @@ public partial class Island
             Check(Pet.FloorDown && Surface.ActualHeight > 40, $"Pet walkway: floor={Pet.FloorDown} h={Surface.ActualHeight}");
             Snapshot("PetVisit");
             Pet.StepForSnapshot(12.0);
+            Check(Pet.IsVisible && Pet.Visiting && Pet.FloorDown, "Music pet keeps dancing on the walkway");
+            hasMedia = playing = false;
+            running = true;
+            RenderCompact();
+            UpdateLayout();
+            Pet.StepForSnapshot(12.0);
             RenderCompact();
             UpdateLayout();
             Check(!Pet.IsVisible && Math.Abs(Surface.ActualHeight - 24) < 1.5, "Visit ends and the strip closes");
+            running = false;
+            hasMedia = playing = true;
             Apply(options with { PetName = "" });
 
             // Now Playing: visualizer toggles and browser playback hiding.

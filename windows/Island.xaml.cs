@@ -578,7 +578,7 @@ public partial class Island : Window
     {
         petTimer.Stop();
         if (test || PetChoice == null || !options.PetWalks || !SystemParameters.ClientAreaAnimation) return;
-        petTimer.Interval = TimeSpan.FromSeconds(first ? 20 : 60 + petDice.NextDouble() * 50);
+        petTimer.Interval = TimeSpan.FromSeconds(first ? 5 : 18 + petDice.NextDouble() * 22);
         petTimer.Start();
     }
 

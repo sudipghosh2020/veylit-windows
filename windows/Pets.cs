@@ -60,7 +60,7 @@ public sealed class PetActor
     double turn = 1, speed, clock, began, from;
     List<Step> steps = new();
     Step? step;
-    double nextWalk = 6;
+    double nextWalk = 0.8;
     int lastTrick = -1;
     readonly Random dice = new();
 
@@ -105,7 +105,7 @@ public sealed class PetActor
             PetKind.Bunny => (PetGait.Hop, PetGait.Hop),
             _ => (PetGait.Waddle, PetGait.Slide)
         };
-        var look = MakeAct(1.5, (p, t, s) => { double h = Hold(t); p.look = 0.3 * h; p.ears = 0.4 * h; p.wag = Math.Sin(s * 9) * 0.5 * h; });
+        var look = MakeAct(0.6, (p, t, s) => { double h = Hold(t); p.look = 0.3 * h; p.ears = 0.4 * h; p.wag = Math.Sin(s * 9) * 0.5 * h; });
         if (music)
             steps = new List<Step> { MakeFloor(true), MakeGo(middle, gaits.Item1), MakeAct(3.6, Dance()) };
         else
@@ -118,7 +118,7 @@ public sealed class PetActor
         pose = Clone(bas); turn = 1; facing = 1; pause = double.PositiveInfinity;
     }
 
-    public void Greet() => nextWalk = clock + 1.2;
+    public void Greet() => nextWalk = clock + 0.6;
 
     public void StartDancing()
     {
@@ -153,7 +153,7 @@ public sealed class PetActor
         if (world.low) goal.lift *= 0.35;
         pose.Ease(goal, dt);
         double before = facing;
-        facing += (turn - facing) * (1 - Math.Exp(-dt * 16));
+        facing += (turn - facing) * (1 - Math.Exp(-dt * 26));
         if (Math.Abs(turn - facing) < 0.02) facing = turn;
         if (step?.kind == StepKind.Rest && facing == before && Near(pose, bas))
         {
@@ -203,7 +203,7 @@ public sealed class PetActor
                     finished = true; continue;
                 case StepKind.Floor:
                     floorDown = next.down;
-                    step = MakeAct(next.down ? 0.42 : 0.3, (p, t, _) => p.squash = 0.07 * Math.Sin(t * Math.PI));
+                    step = MakeAct(next.down ? 0.2 : 0.14, (p, t, _) => p.squash = 0.07 * Math.Sin(t * Math.PI));
                     return;
                 default:
                     step = next; return;
@@ -233,20 +233,20 @@ public sealed class PetActor
         double left = Math.Abs(to - x), way = to >= x ? 1.0 : -1.0, total = Math.Max(1, Math.Abs(to - from)), done = 1 - left / total;
         if (gait != PetGait.Sidle) turn = way;
         if (gait != PetGait.Sidle && Math.Abs(facing - way) > 0.5) return left < 0.5;
-        double top = 22.0, pull = 90.0;
+        double top = 24.0, pull = 92.0;
         switch (gait)
         {
-            case PetGait.Stroll: top = 23; break;
-            case PetGait.Trot: top = 46; pull = 160; break;
-            case PetGait.Sprint: top = 135; pull = 330; break;
-            case PetGait.Prowl: top = 17; pull = 60; break;
-            case PetGait.Lope: top = 82; pull = 190; break;
-            case PetGait.Waddle: top = 16; break;
-            case PetGait.Slide: top = 105; pull = 105; break;
-            case PetGait.Fly: top = 88; pull = 150; break;
-            case PetGait.Sidle: top = 11; break;
+            case PetGait.Stroll: top = 27; pull = 100; break;
+            case PetGait.Trot: top = 45; pull = 140; break;
+            case PetGait.Sprint: top = 105; pull = 220; break;
+            case PetGait.Prowl: top = 24; pull = 80; break;
+            case PetGait.Lope: top = 72; pull = 155; break;
+            case PetGait.Waddle: top = 26; pull = 96; break;
+            case PetGait.Slide: top = 92; pull = 125; break;
+            case PetGait.Fly: top = 79; pull = 145; break;
+            case PetGait.Sidle: top = 20; pull = 80; break;
             case PetGait.Hop:
-                double length = 13.0, air = 0.30, cycle0 = 0.42;
+                double length = 16.0, air = 0.29, cycle0 = 0.44;
                 double n = Math.Max(1, Math.Ceiling(total / length)), hop = Math.Min(n - 1, Math.Floor(t / cycle0)), f = t - hop * cycle0;
                 double a = Math.Min(1, Math.Max(0, (f - 0.05) / air)), up = Math.Sin(a * Math.PI);
                 x = from + way * total / n * (hop + a);
@@ -263,32 +263,32 @@ public sealed class PetActor
         switch (gait)
         {
             case PetGait.Stroll:
-                p.step = 0.5 + 0.5 * quick; p.tail = 0.85; p.wag = Math.Sin(t * 2.1) * 0.35; p.ears = 0.2; break;
+                p.step = 0.5 + 0.5 * quick; p.tail = 0.85; p.wag = Math.Sin(t * 2.1) * 0.35; p.ears = 0.2; cycle *= 2.5; break;
             case PetGait.Trot:
                 p.step = 1.1; p.lift = Math.Abs(Math.Sin(pose.phase * 2 * Math.PI)) * 0.55; p.tail = 0.8;
-                p.wag = Math.Sin(t * 19) * 0.8; p.ears = 0.12 + Math.Sin(pose.phase * 4 * Math.PI) * 0.12; p.tongue = 0.6; p.mouth = 0.5; cycle *= 1.25; break;
+                p.wag = Math.Sin(t * 19) * 0.8; p.ears = 0.12 + Math.Sin(pose.phase * 4 * Math.PI) * 0.12; p.tongue = 0.6; p.mouth = 0.5; cycle *= 2.6; break;
             case PetGait.Sprint:
                 p.step = 1.35; p.bound = 1; p.lift = Math.Max(0, Math.Sin(pose.phase * 2 * Math.PI)) * 2.4;
                 p.pitch = Math.Cos(pose.phase * 2 * Math.PI) * 0.11; p.ears = 0.55; p.tongue = 0.9; p.mouth = 0.8; p.tail = 0.4;
-                p.wag = Math.Sin(t * 9) * 0.3; cycle *= 3.1;
+                p.wag = Math.Sin(t * 9) * 0.3; cycle *= 5.0;
                 if (left < 26) { p.pitch = 0.17; p.step = 0.3; p.lift = 0; p.ears = -0.1; p.sit = 0.35; }
                 break;
             case PetGait.Prowl:
-                p.step = 0.95; p.drop = 3.4; p.reach = 1.3; p.tail = -0.35; p.ears = 0.35; p.lie = 0.22; p.shut = 0.25; p.wag = Math.Sin(t * 1.3) * 0.15; break;
+                p.step = 0.95; p.drop = 3.4; p.reach = 1.3; p.tail = -0.35; p.ears = 0.35; p.lie = 0.22; p.shut = 0.25; p.wag = Math.Sin(t * 1.3) * 0.15; cycle *= 2.8; break;
             case PetGait.Lope:
                 p.step = 1.25; p.bound = 0.75; p.lift = Math.Max(0, Math.Sin(pose.phase * 2 * Math.PI)) * 1.5;
-                p.pitch = Math.Cos(pose.phase * 2 * Math.PI) * 0.07; p.tail = 0.5; p.reach = 0.7; p.ears = -0.3; cycle *= 2.5; break;
+                p.pitch = Math.Cos(pose.phase * 2 * Math.PI) * 0.07; p.tail = 0.5; p.reach = 0.7; p.ears = -0.3; cycle *= 4.7; break;
             case PetGait.Waddle:
-                p.step = 1; p.roll = Math.Sin(pose.phase * 2 * Math.PI) * 0.17; p.flap = -0.55 + Math.Sin(pose.phase * 4 * Math.PI) * 0.12; break;
+                p.step = 1; p.roll = Math.Sin(pose.phase * 2 * Math.PI) * 0.17; p.flap = -0.55 + Math.Sin(pose.phase * 4 * Math.PI) * 0.12; cycle *= 3.2; break;
             case PetGait.Slide:
                 p.slide = left > 9 ? 1 : 0; p.flap = -0.75; p.wag = Math.Sin(t * 14) * (1 - done); p.look = 0.1;
-                p.lift = t < 0.24 ? Math.Sin(t / 0.24 * Math.PI) * 2.6 : 0; break;
+                p.lift = t < 0.24 ? Math.Sin(t / 0.24 * Math.PI) * 2.6 : 0; cycle *= 1.8; break;
             case PetGait.Fly:
                 p.wing = left > 7 ? 1 : 0.3; p.flap = Math.Sin(t * 2 * Math.PI * 5.2);
                 p.lift = Math.Min(1, t * 4) * Math.Min(1, left / 16) * (3.0 + Math.Sin(done * Math.PI) * 2.2) + p.flap * -0.5;
-                p.pitch = 0.16 - done * 0.3; p.mouth = done > 0.4 && done < 0.6 ? 0.8 : 0; break;
+                p.pitch = 0.16 - done * 0.3; p.mouth = done > 0.4 && done < 0.6 ? 0.8 : 0; cycle *= 1.8; break;
             case PetGait.Sidle:
-                p.step = 1; p.roll = Math.Sin(pose.phase * 2 * Math.PI) * 0.14; p.drop = Math.Abs(Math.Sin(pose.phase * 2 * Math.PI)) * 0.8; break;
+                p.step = 1; p.roll = Math.Sin(pose.phase * 2 * Math.PI) * 0.14; p.drop = Math.Abs(Math.Sin(pose.phase * 2 * Math.PI)) * 0.8; cycle *= 3.8; break;
         }
         pose.phase += dx / (cycle * Math.Max(0.4, p.step)); p.phase = pose.phase;
         return left - dx < 0.05;
@@ -325,18 +325,20 @@ public sealed class PetActor
             };
             return plan;
         }
-        if (world.walks && nextWalk > clock && nextWalk - clock < 1.3)
+        if (world.walks && nextWalk > clock && nextWalk - clock < 1.8)
             return new List<Step> { MakeRest(nextWalk - clock + 0.02) };
         if (world.walks && clock >= nextWalk)
         {
-            nextWalk = clock + (lively ? Random(3, 6) : !world.HasGap ? Random(14, 34) : Random(40, 85));
+            nextWalk = clock + (lively ? Random(1.4, 2.6) : !world.HasGap ? Random(3.0, 4.8) : Random(3.6, 5.6));
             if (world.HasGap)
             {
                 var (lo, hi) = Homes();
                 double to = OnLeft ? hi : lo;
                 var plan = new List<Step> { MakeBase(_ => { }) };
                 plan.AddRange(Crossing(x, to));
-                plan.Add(MakeFloor(false)); plan.Add(MakeFace(to > world.width / 2 ? -1 : 1)); plan.Add(MakeRest(1.5));
+                plan.Add(MakeFace(to > world.width / 2 ? -1 : 1));
+                plan.AddRange(Exercise());
+                plan.Add(MakeRest(0.25));
                 return plan;
             }
             var (hlo, hhi) = Homes();
@@ -345,13 +347,15 @@ public sealed class PetActor
             {
                 double to = OnLeft ? Random(hlo + span * 0.6, hhi) : Random(hlo, hlo + span * 0.4);
                 var plan = new List<Step> { MakeBase(_ => { }) };
-                plan.AddRange(Crossing(x, to)); plan.Add(MakeRest(1));
+                plan.AddRange(Crossing(x, to));
+                plan.AddRange(Exercise());
+                plan.Add(MakeRest(0.2));
                 return plan;
             }
         }
-        if (!lively && !Chance(0.45))
+        if (!lively && !Chance(0.72))
         {
-            var plan = new List<Step> { MakeRest(Random(2.5, 5.5)), Blink() };
+            var plan = new List<Step> { MakeRest(Random(0.45, 1.2)), Blink() };
             if (Chance(0.3)) { plan.Add(MakeRest(0.12)); plan.Add(Blink()); }
             return plan;
         }
@@ -359,7 +363,7 @@ public sealed class PetActor
         int i = (int)(Random(0, 0.999) * tricks.Count);
         if (i == lastTrick) i = (i + 1) % tricks.Count;
         lastTrick = i;
-        var result = new List<Step>(tricks[i]) { MakeRest(lively ? Random(0.4, 1.1) : Random(2, 6)) };
+        var result = new List<Step>(tricks[i]) { MakeRest(lively ? Random(0.2, 0.45) : Random(0.3, 0.8)) };
         return result;
     }
 
@@ -387,43 +391,129 @@ public sealed class PetActor
                 return new List<Step> {
                     MakeGo(At(Random(0.42, 0.56)), PetGait.Stroll),
                     MakeBase(p => { p.sit = 1; p.tail = 0.2; }),
-                    MakeAct(2.2, (p, t, s) => { p.look = 0.34 * Hold(t); p.ears = 0.3; p.wag = Math.Sin(s * 3.2) * 0.5; p.shut = t > 0.62 && t < 0.7 ? 1 : 0; }),
+                    MakeAct(0.6, (p, t, s) => { p.look = 0.34 * Hold(t); p.ears = 0.3; p.wag = Math.Sin(s * 3.2) * 0.5; p.shut = t > 0.62 && t < 0.7 ? 1 : 0; }),
                     MakeBase(_ => { }), MakeGo(b, PetGait.Stroll)
                 };
             case PetKind.Dog:
                 return new List<Step> {
-                    MakeAct(0.55, (p, t, s) => { p.bow = Hold(t, 0.35); p.wag = Math.Sin(s * 26); p.tail = 1; p.tongue = 1; p.mouth = 0.8; }),
+                    MakeAct(0.3, (p, t, s) => { p.bow = Hold(t, 0.35); p.wag = Math.Sin(s * 26); p.tail = 1; p.tongue = 1; p.mouth = 0.8; }),
                     MakeGo(b, PetGait.Sprint),
-                    MakeAct(0.7, (p, _, s) => { p.wag = Math.Sin(s * 24); p.tail = 0.8; p.tongue = 1; p.mouth = 0.7; })
+                    MakeAct(0.35, (p, _, s) => { p.wag = Math.Sin(s * 24); p.tail = 0.8; p.tongue = 1; p.mouth = 0.7; })
                 };
             case PetKind.Wolf:
                 return new List<Step> {
                     MakeGo(At(0.40), PetGait.Prowl),
-                    MakeAct(1.7, (p, t, _) => { double h = Hold(t, 0.12); p.look = Math.Sin(t * 2 * Math.PI) * 0.22; p.ears = 0.6 * h; p.drop = -0.6 * h; p.tail = 0.1; }),
+                    MakeAct(0.55, (p, t, _) => { double h = Hold(t, 0.12); p.look = Math.Sin(t * 2 * Math.PI) * 0.22; p.ears = 0.6 * h; p.drop = -0.6 * h; p.tail = 0.1; }),
                     MakeGo(b, PetGait.Lope)
                 };
             case PetKind.Parrot:
                 return new List<Step> {
-                    MakeAct(0.4, (p, t, _) => { p.squash = 0.13 * Hold(t, 0.4); p.drop = p.squash * 12; p.ears = 1; }),
+                    MakeAct(0.22, (p, t, _) => { p.squash = 0.13 * Hold(t, 0.4); p.drop = p.squash * 12; p.ears = 1; }),
                     MakeGo(b, PetGait.Fly),
-                    MakeAct(0.45, (p, t, s) => { p.wing = 0.55 * (1 - t); p.flap = Math.Sin(s * 24); p.squash = 0.08 * (1 - t); p.ears = 1 - t; })
+                    MakeAct(0.22, (p, t, s) => { p.wing = 0.55 * (1 - t); p.flap = Math.Sin(s * 24); p.squash = 0.08 * (1 - t); p.ears = 1 - t; })
                 };
             case PetKind.Bunny:
                 return new List<Step> {
                     MakeGo(At(0.30), PetGait.Hop),
-                    MakeAct(0.9, (p, _, s) => { p.mouth = Math.Sin(s * 46) * 0.5 + 0.5; p.ears = Math.Sin(s * 5) * 0.22; }),
+                    MakeAct(0.35, (p, _, s) => { p.mouth = Math.Sin(s * 46) * 0.5 + 0.5; p.ears = Math.Sin(s * 5) * 0.22; }),
                     MakeGo(At(0.62), PetGait.Hop), Binky(),
                     MakeGo(b, PetGait.Hop)
                 };
             default:
                 return new List<Step> {
                     MakeGo(At(0.22), PetGait.Waddle),
-                    MakeAct(0.35, (p, t, _) => { p.squash = 0.12 * t; p.flap = 0.7 * t; }),
+                    MakeAct(0.18, (p, t, _) => { p.squash = 0.12 * t; p.flap = 0.7 * t; }),
                     MakeGo(At(0.90), PetGait.Slide),
-                    MakeAct(0.7, (p, t, s) => { p.roll = Math.Sin(s * 30) * 0.12 * (1 - t); p.flap = Math.Sin(s * 26) * (1 - t); }),
+                    MakeAct(0.3, (p, t, s) => { p.roll = Math.Sin(s * 30) * 0.12 * (1 - t); p.flap = Math.Sin(s * 26) * (1 - t); }),
                     MakeGo(b, PetGait.Waddle)
                 };
         }
+    }
+
+    // Stretches and works out for about fifteen seconds once it reaches either end of the island.
+    List<Step> Exercise()
+    {
+        static double Seg(double x, double a, double b) => Math.Clamp((x - a) / (b - a), 0, 1);
+        var plan = new List<Step> { MakeBase(_ => { }) };
+        plan.Add(MakeAct(15, (p, t, s) =>
+        {
+            // One long stretch, then four sets: two stretches, a quick workout, a breath.
+            if (s < 1)
+            {
+                double h = Hold(s, 0.3);
+                switch (kind)
+                {
+                    case PetKind.Cat: p.bow = 0.7 * h; p.tail = 0.9 * h; p.ears = -0.2 * h; p.look = 0.15 * h; break;
+                    case PetKind.Dog: p.bow = 0.85 * h; p.tail = 1.0 * h; p.ears = 0.25 * h; p.look = -0.15 * h; break;
+                    case PetKind.Wolf: p.bow = 0.7 * h; p.reach = 1.0 * h; p.drop = -0.3 * h; p.tail = 0.4; break;
+                    case PetKind.Parrot: p.wing = 0.85 * h; p.flap = Math.Sin(s * 6); p.ears = 0.5 * h; p.look = 0.2 * h; break;
+                    case PetKind.Bunny: p.pitch = 0.25 * h; p.ears = -0.35 * h; p.look = -0.1 * h; p.squash = 0.05 * h; break;
+                    default: p.flap = 0.9 * h; p.roll = Math.Sin(s * 5) * 0.1; p.look = 0.2 * h; p.squash = 0.05 * h; break;
+                }
+                return;
+            }
+            double f = (s - 1) % 3.5 / 3.5;
+            if (f < 0.26)
+            {
+                double h = Hold(Seg(f, 0, 0.26), 0.35);
+                switch (kind)
+                {
+                    case PetKind.Cat: p.bow = 0.8 * h; p.tail = 0.9 * h; p.ears = -0.25 * h; break;
+                    case PetKind.Dog: p.bow = 0.9 * h; p.tail = 1.0 * h; p.ears = 0.2 * h; p.wag = Math.Sin(s * 14) * 0.5 * h; break;
+                    case PetKind.Wolf: p.bow = 0.65 * h; p.reach = 1.1 * h; p.drop = -0.35 * h; break;
+                    case PetKind.Parrot: p.wing = 0.9 * h; p.flap = Math.Sin(s * 12); p.ears = 0.45 * h; break;
+                    case PetKind.Bunny: p.pitch = 0.3 * h; p.ears = -0.4 * h; p.squash = 0.06 * h; break;
+                    default: p.flap = 0.95 * h; p.look = 0.25 * h; p.squash = 0.06 * h; break;
+                }
+            }
+            else if (f < 0.52)
+            {
+                double h = Hold(Seg(f, 0.26, 0.52), 0.35);
+                switch (kind)
+                {
+                    case PetKind.Cat: p.look = -0.32 * h; p.paw = 0.55 * h; p.ears = 0.45 * h; p.wag = Math.Sin(s * 10) * 0.35 * h; break;
+                    case PetKind.Dog: p.reach = 1.0 * h; p.bow = 0.25 * h; p.tongue = 0.6 * h; p.ears = 0.35 * h; break;
+                    case PetKind.Wolf: p.look = -0.2 * h; p.reach = 1.2 * h; p.tail = 0.5 * h; p.ears = 0.3 * h; break;
+                    case PetKind.Parrot: p.drop = 1.2 * h; p.reach = 0.5 * h; p.mouth = 0.4 * h; p.ears = 0.7 * h; break;
+                    case PetKind.Bunny: p.reach = 0.9 * h; p.ears = -0.55 * h; p.look = -0.15 * h; break;
+                    default: p.roll = Math.Sin(s * 8) * 0.12 * h; p.flap = Math.Sin(s * 10) * 0.8; p.look = 0.15 * h; break;
+                }
+            }
+            else if (f < 0.86)
+            {
+                double w = Seg(f, 0.52, 0.86);
+                switch (kind)
+                {
+                    case PetKind.Cat:
+                        double cb = Math.Abs(Math.Sin(w * Math.PI * 2));
+                        p.lift = 1.8 * cb; p.pitch = 0.2 * cb; p.squash = 0.08 * (1 - cb); p.ears = -0.4 * cb; p.tail = 0.6; break;
+                    case PetKind.Dog:
+                        double db = Math.Abs(Math.Sin(w * Math.PI * 3));
+                        p.lift = 1.5 * db; p.squash = 0.12 * (1 - db); p.bow = 0.15 * (1 - db);
+                        p.tail = 0.9; p.wag = Math.Sin(s * 24); p.tongue = 0.8; p.mouth = 0.5; break;
+                    case PetKind.Wolf:
+                        double wb = Math.Abs(Math.Sin(w * Math.PI * 2));
+                        p.bow = 0.5 * wb; p.reach = 1.1 * wb; p.drop = -0.3 * wb; p.lift = 0.7 * wb; p.tail = 0.45; break;
+                    case PetKind.Parrot:
+                        double pb = Math.Abs(Math.Sin(w * Math.PI * 3));
+                        p.wing = 0.95; p.flap = Math.Sin(s * 26); p.lift = 2.3 * pb; p.squash = 0.07 * (1 - pb); p.ears = 0.5 + 0.3 * pb; break;
+                    case PetKind.Bunny:
+                        double bb = Math.Abs(Math.Sin(w * Math.PI * 3));
+                        p.lift = 4.2 * bb; p.ears = -0.55 * bb; p.squash = 0.10 * (1 - bb); p.pitch = 0.12 * bb; break;
+                    default:
+                        double gb = Math.Abs(Math.Sin(w * Math.PI * 3));
+                        p.flap = Math.Sin(w * Math.PI * 6); p.lift = 1.5 * gb; p.squash = 0.09 * (1 - gb);
+                        p.roll = Math.Sin(w * Math.PI * 6) * 0.08; p.mouth = 0.35; break;
+                }
+            }
+            else
+            {
+                double b = Seg(f, 0.86, 1);
+                double h = Hold(b, 0.4);
+                p.shut = 0.9 * h; p.tail = 0.3; p.ears = 0.1; p.squash = 0.03 * Math.Sin(b * Math.PI);
+            }
+        }));
+        return plan;
     }
 
     Action<PetPose, double, double> Dance() => (p, t, s) =>
@@ -435,9 +525,9 @@ public sealed class PetActor
         if (kind == PetKind.Penguin) { p.flap = Math.Sin(beat) * h; p.roll = Math.Sin(beat / 2) * 0.17 * h; }
     };
 
-    Step Binky() => MakeAct(0.62, (p, t, _) =>
+    Step Binky() => MakeAct(0.45, (p, t, _) =>
     {
-        double a = Math.Min(1, Math.Max(0, (t - 0.12) / 0.72)), up = Math.Sin(a * Math.PI);
+        double a = Math.Min(1, Math.Max(0, (t - 0.08) / 0.30)), up = Math.Sin(a * Math.PI);
         p.lift = up * 6.4; p.roll = Math.Sin(a * 2 * Math.PI) * 0.75; p.pitch = up * 0.35; p.ears = -0.7 * up; p.squash = a == 0 || a == 1 ? 0.14 : -0.07;
     });
 
