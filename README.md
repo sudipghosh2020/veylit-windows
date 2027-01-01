@@ -12,7 +12,7 @@ The Windows port of [Veylit](https://github.com/aritradutta-dev/veylit) — the 
 
 The app is a single self-contained executable (~78 MB) with .NET and NAudio included. It is unsigned, so Windows SmartScreen may ask for confirmation on first run.
 
-## Features
+## Features are
 
 - **Now Playing** — follows the Windows media session with artwork, seek, volume and visualizer bars. Tray options hide the visualizer, keep browser bars still, or keep browser playback off the closed island.
 - **Living light** — charging/unplugging ribbons run along the screen edge into the island, wake/unlock clearings (Silk, Ripple, Sunrise), and a low-battery glow. Ported from the Mac renderer.
