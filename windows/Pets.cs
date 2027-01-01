@@ -106,7 +106,10 @@ public sealed class PetActor
             _ => (PetGait.Waddle, PetGait.Slide)
         };
         var look = MakeAct(1.5, (p, t, s) => { double h = Hold(t); p.look = 0.3 * h; p.ears = 0.4 * h; p.wag = Math.Sin(s * 9) * 0.5 * h; });
-        steps = new List<Step> { MakeFloor(true), MakeGo(middle, gaits.Item1), music ? MakeAct(3.6, Dance()) : look, MakeGo(end, gaits.Item2), MakeFloor(false), MakeGone() };
+        if (music)
+            steps = new List<Step> { MakeFloor(true), MakeGo(middle, gaits.Item1), MakeAct(3.6, Dance()) };
+        else
+            steps = new List<Step> { MakeFloor(true), MakeGo(middle, gaits.Item1), look, MakeGo(end, gaits.Item2), MakeFloor(false), MakeGone() };
     }
 
     public void HoldStill()
@@ -116,6 +119,14 @@ public sealed class PetActor
     }
 
     public void Greet() => nextWalk = clock + 1.2;
+
+    public void StartDancing()
+    {
+        asleep = false;
+        pause = 0;
+        step = null;
+        if (!visiting) steps.Clear();
+    }
 
     // MARK: time
 
@@ -164,7 +175,18 @@ public sealed class PetActor
 
     void Begin(ref PetPose goal)
     {
-        if (steps.Count == 0) steps = finished ? new List<Step> { MakeRest(3600) } : Plan();
+        if (steps.Count == 0)
+        {
+            if (visiting && music)
+                steps = new List<Step> { MakeAct(3.6, Dance()) };
+            else if (visiting)
+            {
+                double end = facing >= 0 ? world.width + 22 : -22;
+                steps = new List<Step> { MakeGo(end, PetGait.Stroll), MakeFloor(false), MakeGone() };
+            }
+            else
+                steps = finished ? new List<Step> { MakeRest(3600) } : Plan();
+        }
         while (steps.Count > 0)
         {
             var next = steps[0]; steps.RemoveAt(0);
@@ -278,6 +300,11 @@ public sealed class PetActor
 
     List<Step> Plan()
     {
+        if (music)
+        {
+            asleep = false;
+            return new List<Step> { MakeBase(_ => { }), MakeAct(3.6, Dance()) };
+        }
         if (asleep)
         {
             if (away()) return new List<Step> { MakeAct(2.6, (p, t, _) => p.squash = 0.035 * Math.Sin(t * Math.PI)), MakeRest(9) };
@@ -534,15 +561,17 @@ public sealed class PetView : FrameworkElement
         bool moved = actor.visiting ? false : Math.Abs(w.width - actor.world.width) > 0.6 || w.HasGap != actor.world.HasGap ||
             (w.HasGap && (Math.Abs(w.gapLo!.Value - actor.world.gapLo!.Value) > 0.05 || Math.Abs(w.gapHi!.Value - actor.world.gapHi!.Value) > 0.05));
         if (actor.visiting) actor.Settle();
+        bool wasMusic = actor.music;
         actor.world = w;
         actor.music = music;
+        if (music && !wasMusic) actor.StartDancing();
         if (moved || actor.finished) actor.Settle();
         Show(true);
         if (onStage) InvalidateVisual();
     }
 
-    public void Home(double width, double height, double gap, bool walk, bool away) =>
-        Configure(width, height, gap, walk, false);
+    public void Home(double width, double height, double gap, bool walk, bool away, bool dance = false) =>
+        Configure(width, height, gap, walk, dance);
 
     // A visit walks in from one side, stops in the middle, and leaves the other side.
     public void Visit(double width, double height, bool walk, bool dance)

@@ -53,7 +53,10 @@ public partial class Island : Window
     double RestingWing(double natural) => natural == 0 ? 0 : Math.Min(natural, Math.Max(28, natural * RestingScale));
     double BarHeight => Floating ? 18 : 24;
     double PetStrip => PetChoice == PetKind.Bunny ? 27 : 21;
-    bool petVisiting, wavesSettled;
+    bool petVisiting, wavesSettled, tabSliding, cardSwiping;
+    int hWheelAccum;
+    Point cardSwipeStart;
+    DateTime hWheelLast = DateTime.MinValue, hWheelCooldown = DateTime.MinValue;
     readonly Random petDice = new();
     readonly DispatcherTimer petTimer = new();
     string SettingsPath => Path.Combine(folder, "settings.json");
@@ -162,6 +165,36 @@ public partial class Island : Window
         Surface.SizeChanged += (_, _) => Shape();
         foreach (RadioButton tab in Tabs.Children)
             tab.Click += (_, _) => Expand((string)tab.Tag, true);
+        Tabs.PreviewMouseLeftButtonDown += (_, _) => { if (!privacy) tabSliding = true; };
+        Tabs.PreviewMouseMove += (_, e) => {
+            if (!tabSliding || privacy || e.LeftButton != MouseButtonState.Pressed) return;
+            if (SlideToTab(e.GetPosition(Tabs), true) && !Tabs.IsMouseCaptured) Tabs.CaptureMouse();
+        };
+        Tabs.PreviewMouseLeftButtonUp += (_, _) => EndTabSlide();
+        Tabs.LostMouseCapture += (_, _) => tabSliding = false;
+        Tabs.PreviewMouseWheel += (_, e) => {
+            if (privacy || e.Delta == 0) return;
+            StepTab(e.Delta > 0 ? -1 : 1);
+            e.Handled = true;
+        };
+        Cards.PreviewMouseLeftButtonDown += (_, e) => {
+            if (privacy || IsInteractive(e.OriginalSource as DependencyObject)) return;
+            cardSwiping = true;
+            cardSwipeStart = e.GetPosition(Cards);
+        };
+        Cards.PreviewMouseMove += (_, e) => {
+            if (!cardSwiping || privacy || e.LeftButton != MouseButtonState.Pressed) return;
+            var pos = e.GetPosition(Cards);
+            double dx = pos.X - cardSwipeStart.X, dy = pos.Y - cardSwipeStart.Y;
+            if (Math.Abs(dx) >= 48 && Math.Abs(dx) > Math.Abs(dy) * 1.5)
+            {
+                cardSwiping = false;
+                StepTab(dx < 0 ? 1 : -1);
+                e.Handled = true;
+            }
+        };
+        Cards.PreviewMouseLeftButtonUp += (_, _) => cardSwiping = false;
+        Cards.LostMouseCapture += (_, _) => cardSwiping = false;
         hover.Tick += (_, _) => {
             hover.Stop();
             if (Surface.IsMouseOver && !expanded && options.Hover) Expand(DefaultCard(), false);
@@ -414,6 +447,57 @@ public partial class Island : Window
         Expand(card == name ? DefaultCard() : name, true);
     }
 
+    void EndTabSlide()
+    {
+        tabSliding = false;
+        if (Tabs.IsMouseCaptured) Tabs.ReleaseMouseCapture();
+    }
+
+    bool SlideToTab(Point pos, bool pin)
+    {
+        for (int i = 0; i < Tabs.Children.Count; i++)
+        {
+            if (Tabs.Children[i] is not RadioButton tab) continue;
+            var origin = tab.TranslatePoint(new Point(0, 0), Tabs);
+            if (pos.X >= origin.X && pos.X <= origin.X + tab.ActualWidth)
+            {
+                string tag = (string)tab.Tag;
+                if (card != tag)
+                {
+                    Expand(tag, pin);
+                    return true;
+                }
+                return false;
+            }
+        }
+        return false;
+    }
+
+    void StepTab(int delta)
+    {
+        int current = -1;
+        for (int i = 0; i < Tabs.Children.Count; i++)
+            if (Tabs.Children[i] is RadioButton tab && (string)tab.Tag == card) { current = i; break; }
+        int next = current < 0 ? 0 : Math.Clamp(current + delta, 0, Tabs.Children.Count - 1);
+        if (Tabs.Children[next] is RadioButton target && (string)target.Tag != card)
+            Expand((string)target.Tag, pinned);
+    }
+
+    static bool IsInteractive(DependencyObject? source)
+    {
+        while (source != null)
+        {
+            if (source is System.Windows.Controls.Primitives.ButtonBase
+                or System.Windows.Controls.Primitives.TextBoxBase
+                or System.Windows.Controls.Primitives.RangeBase
+                or System.Windows.Controls.Primitives.ScrollBar
+                or System.Windows.Controls.ListBoxItem)
+                return true;
+            source = VisualTreeHelper.GetParent(source);
+        }
+        return false;
+    }
+
     void TogglePin(object sender, RoutedEventArgs e)
     {
         pinned = !pinned;
@@ -595,12 +679,19 @@ public partial class Island : Window
         else if (idle)
         {
             if (petVisiting) { petVisiting = false; Pet.Leave(); }
-            Pet.Home(width, barHeight, options.Clock ? scaledWing : 0, options.PetWalks, test ? false : Native.IdleSeconds() > 180);
+            bool songPlaying = hasMedia && playing;
+            Pet.Home(width, barHeight, options.Clock ? scaledWing : 0, options.PetWalks, test ? false : !songPlaying && Native.IdleSeconds() > 180, songPlaying);
+            petShown = true;
+        }
+        else if (compactMedia)
+        {
+            petVisiting = true;
+            Pet.Visit(width, barHeight, options.PetWalks, true);
             petShown = true;
         }
         else if (company && petVisiting && !Pet.Finished)
         {
-            Pet.Visit(width, barHeight, options.PetWalks, compactMedia);
+            Pet.Visit(width, barHeight, options.PetWalks, false);
             petShown = true;
         }
         else
@@ -992,6 +1083,24 @@ public partial class Island : Window
                 handled = true; break;
             case 0x8006: light?.Cover(); handled = true; break;
             case 0x031D: ReadClipboard(); break;
+            case 0x020E: // WM_MOUSEHWHEEL — two-finger horizontal touchpad swipe / tilted wheel
+                if (expanded && !privacy)
+                {
+                    var now = DateTime.UtcNow;
+                    if (now < hWheelCooldown) { handled = true; break; }
+                    if ((now - hWheelLast).TotalMilliseconds > 300) hWheelAccum = 0;
+                    hWheelLast = now;
+                    short delta = (short)((wParam.ToInt64() >> 16) & 0xFFFF);
+                    hWheelAccum += delta;
+                    if (Math.Abs(hWheelAccum) >= 80)
+                    {
+                        StepTab(hWheelAccum > 0 ? 1 : -1);
+                        hWheelAccum = 0;
+                        hWheelCooldown = now.AddMilliseconds(260);
+                    }
+                    handled = true;
+                }
+                break;
             case 0x007E: // WM_DISPLAYCHANGE
             case 0x02E0: // WM_DPICHANGED
                 Dispatcher.InvokeAsync(Center); break;
